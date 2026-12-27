@@ -1,8 +1,31 @@
 import express from "express";
-import { pool } from "./db.js";
+import sequelize from "./sequelize.js";
+import Book from "./models/Book.js";
+import Author from "./models/Author.js";
+import Member from "./models/Member.js";
+import Loan from "./models/Loan.js";
+
+// One-to-many: an author has many books, a book belongs to one author
+Author.hasMany(Book, { foreignKey: "author_id" });
+Book.belongsTo(Author, { foreignKey: "author_id" });
+
+// Many-to-many: members and books are connected through loans
+Member.belongsToMany(Book, { through: Loan, foreignKey: "member_id", otherKey: "book_id" });
+Book.belongsToMany(Member, { through: Loan, foreignKey: "book_id", otherKey: "member_id" });
 
 const app = express();
 app.use(express.json());
+
+async function testDatabaseConnection() {
+  try {
+    await sequelize.authenticate();
+    console.log("Database connection established successfully");
+  } catch (error) {
+    console.error("Unable to connect to the database:", error);
+  }
+}
+
+testDatabaseConnection();
 
 app.get("/", (req, res) => {
   res.send("Welcome to the library!");
@@ -10,83 +33,158 @@ app.get("/", (req, res) => {
 
 app.get("/books", async (req, res) => {
   try {
-    const result = await pool.query("SELECT * FROM books");
-    res.json(result.rows);
+    const books = await Book.findAll({
+      include: { model: Author, attributes: ["name"] },
+    });
+    res.json(books);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 });
 
 app.get("/books/:id", async (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) {
-    return res.status(400).json({ message: "Id must be a number" });
-  }
-
   try {
-    const result = await pool.query("SELECT * FROM books WHERE id = $1", [id]);
-    if (result.rows.length === 0) {
+    const book = await Book.findByPk(req.params.id);
+    if (!book) {
       return res.status(404).json({ message: "Book not found" });
     }
-    res.json(result.rows[0]);
+    res.json(book);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 });
 
 app.post("/books", async (req, res) => {
-  const { title, genre, published_year } = req.body;
+  const { title, genre, published_year, author_id } = req.body;
   if (!title) {
     return res.status(400).json({ message: "Title is required" });
   }
 
   try {
-    const result = await pool.query(
-      "INSERT INTO books (title, genre, published_year) VALUES ($1, $2, $3) RETURNING *",
-      [title, genre, published_year]
-    );
-    res.status(201).json(result.rows[0]);
+    const book = await Book.create({ title, genre, published_year, author_id });
+    res.status(201).json(book);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 });
 
 app.put("/books/:id", async (req, res) => {
-  const id = Number(req.params.id);
-  const { title, genre, published_year } = req.body;
-  if (!Number.isInteger(id)) {
-    return res.status(400).json({ message: "Id must be a number" });
-  }
+  const { title, genre, published_year, author_id } = req.body;
   if (!title) {
     return res.status(400).json({ message: "Title is required" });
   }
 
   try {
-    const result = await pool.query(
-      "UPDATE books SET title = $1, genre = $2, published_year = $3 WHERE id = $4 RETURNING *",
-      [title, genre, published_year, id]
-    );
-    if (result.rows.length === 0) {
+    const book = await Book.findByPk(req.params.id);
+    if (!book) {
       return res.status(404).json({ message: "Book not found" });
     }
-    res.json(result.rows[0]);
+
+    book.title = title;
+    book.genre = genre;
+    book.published_year = published_year;
+    book.author_id = author_id;
+    await book.save();
+
+    res.json(book);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 });
 
 app.delete("/books/:id", async (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id)) {
-    return res.status(400).json({ message: "Id must be a number" });
+  try {
+    const book = await Book.findByPk(req.params.id);
+    if (!book) {
+      return res.status(404).json({ message: "Book not found" });
+    }
+
+    await book.destroy();
+    res.json(book);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+app.get("/authors", async (req, res) => {
+  try {
+    const authors = await Author.findAll();
+    res.json(authors);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+app.post("/authors", async (req, res) => {
+  const { name } = req.body;
+  if (!name) {
+    return res.status(400).json({ message: "Name is required" });
   }
 
   try {
-    const result = await pool.query("DELETE FROM books WHERE id = $1 RETURNING *", [id]);
-    if (result.rows.length === 0) {
-      return res.status(404).json({ message: "Book not found" });
+    const author = await Author.create({ name });
+    res.status(201).json(author);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+app.get("/authors/:id/books", async (req, res) => {
+  try {
+    const author = await Author.findByPk(req.params.id, { include: Book });
+    if (!author) {
+      return res.status(404).json({ message: "Author not found" });
     }
-    res.json(result.rows[0]);
+    res.json(author);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+app.get("/members", async (req, res) => {
+  try {
+    const members = await Member.findAll();
+    res.json(members);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+app.post("/members", async (req, res) => {
+  const { name, email } = req.body;
+  if (!name) {
+    return res.status(400).json({ message: "Name is required" });
+  }
+
+  try {
+    const member = await Member.create({ name, email });
+    res.status(201).json(member);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+app.post("/loans", async (req, res) => {
+  const { member_id, book_id } = req.body;
+  if (!member_id || !book_id) {
+    return res.status(400).json({ message: "member_id and book_id are required" });
+  }
+
+  try {
+    const loan = await Loan.create({ member_id, book_id });
+    res.status(201).json(loan);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+app.get("/members/:id/loans", async (req, res) => {
+  try {
+    const member = await Member.findByPk(req.params.id, { include: Book });
+    if (!member) {
+      return res.status(404).json({ message: "Member not found" });
+    }
+    res.json(member);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
