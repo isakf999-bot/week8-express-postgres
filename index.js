@@ -36,7 +36,7 @@ async function testDatabaseConnection() {
   }
 }
 
-testDatabaseConnection();
+await testDatabaseConnection();
 
 app.get("/", (req, res) => {
   res.send("Welcome to the library!");
