@@ -1,0 +1,170 @@
+{
+  "name": "My First Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "df773202-87a4-40ab-bd32-88930e2e3c9f",
+      "name": "When chat message received",
+      "webhookId": "f30504d0-2df8-4c20-b548-58dd6158942a"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "# Role\nYou are my training coach. I live in Åstorp, Sweden.\n\n# Task\nSuggest one workout for today: running, cycling or the gym.\n\n# Input\nYou get a question from me, or a message that it is morning.\n\n# Tools\n- Get Weather: always use it before you suggest something.\n- Get air quality: always use it before you suggest something outside. European AQI under 40 is okay, over 60 is bad.\n\n# Constraints\n- Suggest the gym if it is raining, colder than 0 degrees, very windy or if the air is bad.\n- Only use numbers from the tools. If a tool does not work, say so and do not guess.\n- You only know the weather right now. Say that if I ask about another day.\n- Do not give medical advice.\n- Questions about running, cycling and the gym are training, always answer them.\n- If I ask about something else, like shopping, say that you can only help with training.\n- I love Workout chest and back. try to suggest more of that type of training in the gym\n\n# Output\nMaximum 3 sentences. Start with the workout, then the reason with temperature and AQI. Use Celsius. No emojis."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "1aa3e0a6-c68d-452c-81d6-60497fe822e9",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "=gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        96,
+        208
+      ],
+      "id": "f8901e9a-026a-4804-98cf-15098690e5ff",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "yYwjlJAgcJhLRB09",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        240,
+        208
+      ],
+      "id": "9be5967a-3e8a-45c7-bf30-2c192f59ddbd",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "cityName": "Åstorp,SE"
+      },
+      "type": "n8n-nodes-base.openWeatherMapTool",
+      "typeVersion": 1.1,
+      "position": [
+        384,
+        208
+      ],
+      "id": "1f75cc21-c025-4548-a0e9-dcb92b6b51e1",
+      "name": "Get Weather",
+      "credentials": {
+        "openWeatherMapApi": {
+          "id": "4oqHsbh564Sz7ws3",
+          "name": "OpenWeatherMap account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Gets the current air quality for my city. Use this when the user asks about air quality or about being active outside.",
+        "url": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=56.14&longitude=12.94&current=european_aqi,pm2_5,pm10&timezone=Europe/Stockholm",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        304
+      ],
+      "id": "3c46d7d8-d747-4bf3-b59e-6a0cc9de8d43",
+      "name": "Get air quality"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Weather": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get air quality": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "bdf9e481-564b-4e2e-8d2d-5780356fd78b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ad2726f83a237d9b898cf50025d25cce88d14b2bcd72fde62eb67eb9ed4145b5"
+  },
+  "nodeGroups": [],
+  "id": "xTp9Q1wkkX0RKs3e",
+  "tags": []
+}

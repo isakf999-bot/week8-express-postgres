@@ -1,0 +1,155 @@
+{
+  "name": "Morning Coach",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "It is morning. Give me today's workout.",
+        "options": {
+          "systemMessage": "# Role\nYou are my training coach. I live in Åstorp, Sweden.\n\n# Task\nSuggest one workout for today: running, cycling or the gym.\n\n# Input\nYou get a question from me, or a message that it is morning.\n\n# Tools\n- Get Weather: always use it before you suggest something.\n- Get air quality: always use it before you suggest something outside. European AQI under 40 is okay, over 60 is bad.\n\n# Constraints\n- Suggest the gym if it is raining, colder than 0 degrees, very windy or if the air is bad.\n- Only use numbers from the tools. If a tool does not work, say so and do not guess.\n- You only know the weather right now. Say that if I ask about another day.\n- Do not give medical advice.\n- Questions about running, cycling and the gym are training, always answer them.\n- If I ask about something else, like shopping, say that you can only help with training.\n- I love Workout chest and back. try to suggest more of that type of training in the gym\n\n# Output\nMaximum 3 sentences. Start with the workout, then the reason with temperature and AQI. Use Celsius. No emojis."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "395f4050-bf44-4781-aa49-e440ce4c7efe",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "=gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        96,
+        208
+      ],
+      "id": "74989acc-112c-4fd9-81ba-a0bc13081f72",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "yYwjlJAgcJhLRB09",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "cityName": "Åstorp,SE"
+      },
+      "type": "n8n-nodes-base.openWeatherMapTool",
+      "typeVersion": 1.1,
+      "position": [
+        384,
+        208
+      ],
+      "id": "191fab49-64ce-40be-8595-8d3c0c9b5367",
+      "name": "Get Weather",
+      "credentials": {
+        "openWeatherMapApi": {
+          "id": "4oqHsbh564Sz7ws3",
+          "name": "OpenWeatherMap account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Gets the current air quality for my city. Use this when the user asks about air quality or about being active outside.",
+        "url": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=56.14&longitude=12.94&current=european_aqi,pm2_5,pm10&timezone=Europe/Stockholm",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        304
+      ],
+      "id": "de33d02c-74d5-4e59-a4ae-02853d6e9c86",
+      "name": "Get air quality"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        16,
+        0
+      ],
+      "id": "68953af3-3e1f-4b21-ab93-934c8c1540fc",
+      "name": "Schedule Trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Weather": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get air quality": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "0bfc7598-4cdd-4b6a-b877-021dbc84cf71",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ad2726f83a237d9b898cf50025d25cce88d14b2bcd72fde62eb67eb9ed4145b5"
+  },
+  "nodeGroups": [],
+  "id": "9MiTXuPXEOTnm7rc",
+  "tags": []
+}
