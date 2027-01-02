@@ -36,6 +36,7 @@ function App() {
   const [publishedYear, setPublishedYear] = useState("");
   const [authorId, setAuthorId] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [message, setMessage] = useState("");
 
   const fetchBooks = async () => {
     const response = await axios.get(`${API}/books`);
@@ -76,6 +77,19 @@ function App() {
     setGenre("");
     setPublishedYear("");
     setAuthorId("");
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!window.confirm("Are you sure?")) return;
+
+    try {
+      await axios.delete(`${API}/books/${id}`);
+      setBooks(books.filter((book) => book.id !== id));
+      setTotal(total - 1);
+      setMessage("");
+    } catch {
+      setMessage("Could not delete the book. Maybe it has a loan.");
+    }
   };
 
   return (
@@ -126,10 +140,14 @@ function App() {
 
       <h2>Books</h2>
       <p>{total} books in the library</p>
+      {message && <p className="error">{message}</p>}
       <ul>
         {books.map((book) => (
           <li key={book.id}>
-            {book.title} by {book.Author?.name} ({book.published_year})
+            <span>
+              {book.title} by {book.Author?.name} ({book.published_year})
+            </span>
+            <button onClick={() => handleDelete(book.id)}>Delete</button>
           </li>
         ))}
       </ul>
