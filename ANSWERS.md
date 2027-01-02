@@ -1,4 +1,59 @@
-# ANSWERS
+# Week 12 – CI
+
+## Exercise 1
+
+**What do `on`, `runs-on`, `strategy.matrix` and `steps` do?**
+
+- `on` says when the workflow should run. Mine runs on a push or a pull request to `week12/ci`.
+- `runs-on` is which computer it runs on, here Ubuntu at GitHub.
+- `strategy.matrix` runs the same job several times, one for each Node version.
+- `steps` is what the job does, in order.
+
+**Why did nothing happen when you only pushed the branch?**
+
+There was no workflow file in the branch yet, so GitHub had nothing to run. It started when I pushed `ci.yml`.
+
+The template had Node 18, 20 and 22. I started with 22 and 24, because my version of Vitest needs at least Node 22.
+
+## Exercise 2
+
+Two jobs ran, one for Node 22 and one for Node 24, because I had two versions in the matrix.
+
+**Why can a test pass on your laptop but fail in CI?**
+
+CI starts from an empty computer and only gets what is in git. If I forgot to commit a file, or something only works because of my `.env` or my Node version, it works for me but not there.
+
+## Exercise 3
+
+The log showed expected 5 and received 3. When I merged the fix, a `push` event started the new run on `week12/ci`.
+
+**Why is a red cross on the pull request better than one after merging?**
+
+Then the bug is still only in my branch and I can fix it before anyone else gets it. After merging everyone who pulls gets the broken code.
+
+## Exercise 4
+
+**Would this step have caught the possibly null bug from Week 11, Exercise 9?**
+
+Yes, if the API was written in TypeScript with `strict` on. `findByPk` can return null, and then `tsc` complains if I use the book without checking it first. My week 11 API is in JavaScript, so there it would not have caught it.
+
+## Exercise 5
+
+Node 22, 24 and 26 are the LTS versions that are supported now.
+
+**What's the difference between `npm ci` and `npm install`, and why does CI use `npm ci`?**
+
+`npm install` can pick newer versions and change `package-lock.json`. `npm ci` deletes `node_modules` and installs exactly what is in the lock file, and it fails if the lock file doesn't match `package.json`. CI uses it so that every run gets the same packages.
+
+## Exercise 6
+
+With a failing test the merge button was grey and I could not merge.
+
+**What does branch protection do that CI alone can't?**
+
+CI only shows that something is red, but you can still merge. Branch protection stops the merge until the checks are green.
+
+# Week 10
 
 ## Exercise 1 – Question (TypeScript types vs Zod checks)
 
