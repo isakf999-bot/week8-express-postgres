@@ -2,130 +2,145 @@
 
 ## Exercise 1
 
-**Why must `instrument.js` be imported before everything else?**
+**What does `docker ps` show you? Which columns tell you that SonarQube is running, and on which port?**
 
-Sentry needs to start before any other code runs so it can hook into (instrument) Node,
-Express and the other libraries as they are loaded. If it loaded later, those modules would
-already have been imported and set up, and Sentry would not be able to wrap them to catch
-their errors. Importing `instrument.js` on the very first line guarantees Sentry is ready
-before anything else happens.
+It shows the containers that are running right now. STATUS says "Up" and for how long, and PORTS shows that port 9000 on my computer goes to port 9000 in the container.
 
-**Why do we keep the DSN in `.env` instead of in the code?**
+**Why run SonarQube in Docker instead of installing it directly on your computer?**
 
-The DSN points to our Sentry project and should not be hard-coded. Keeping it in `.env`
-keeps it out of the source code and out of git, so it is not shared publicly, and it lets
-each person or environment use its own value without changing the code.
+I don't have to install Java or set anything up. It works the same on every computer and is easy to remove. The data is still saved in the volume.
 
 ## Exercise 2
 
-**You didn't add any extra information to this error yourself. List everything Sentry
-recorded anyway.**
+**Did your project pass or fail the quality gate? How many issues did SonarQube find?**
 
-Sentry still recorded the error message and type, the stack trace with the file and line
-number where it was thrown, the request (URL and HTTP method), the Node.js version, the
-operating system, the environment (development), a timestamp, and client/runtime details,
-all without me adding anything.
+It passed, with 1 issue.
 
 ## Exercise 3
 
-**What happened when the handler was above the routes, and why?**
+My own code only had one issue, so two of these are from the bad code I added in exercise 8.
 
-No new event arrived in Sentry. Express runs middleware in the order it is registered, from
-top to bottom, and an error handler only catches errors from the routes and middleware
-registered before it. With the handler above the routes, the throwing route runs after the
-handler, so the error is never passed to it. Moving it back below all the routes fixed it.
+**1. Promises should not be left unhandled, `index.js` line 39**
+
+- What is wrong: I called the async function `testDatabaseConnection()` without waiting for it.
+- Compliant code: `await testDatabaseConnection();`
+- Do I agree: Mostly. The function has its own try/catch so nothing crashed, but with `await` the order is clear.
+
+**2. Value assigned but never read, `utils/lateFee.js` line 4**
+
+- What is wrong: `maxFee` gets a value but nothing uses it.
+- Compliant code: remove the line.
+- Do I agree: Yes. Someone could think that the max fee is 500 when it is really 300.
+
+**3. Nested ternary, `utils/lateFee.js` line 6**
+
+- What is wrong: one ternary inside another is hard to read.
+- Compliant code: two `if` lines and a `return`.
+- Do I agree: Yes, I had to read the line several times to understand it.
+
+**Explain each of the three groups your SonarQube uses, with an example.**
+
+- Security: code that can be attacked or leaks something, like a password in the code.
+- Reliability: code that can behave wrong when it runs, like my promise without `await`.
+- Maintainability: code that works but is hard to read or change, like the nested ternary.
+
+**What do SonarQube, your tests and Sentry each find that the others can't?**
+
+SonarQube finds messy or risky code without running it. Tests find out if the code gives the wrong result. Sentry finds errors that happen when the app is really used.
 
 ## Exercise 4
 
-**Why didn't the errors inside your try/catch reach `setupExpressErrorHandler` by themselves?**
+**What could someone do with your SonarQube token if they found it on GitHub? What about a database password or a Sentry DSN?**
 
-Because the catch block handled the error itself and sent a response (`res.status(500)...`).
-The error was never re-thrown or passed on with `next(error)`, so it never reached Express's
-error-handling middleware. That is why we have to send it manually with
-`Sentry.captureException`.
+With the token they could send scans to my project if they can reach my server. Mine only runs on localhost, but on a shared server it would be a real problem. A database password is the worst one, because they could read, change or delete the data. With a Sentry DSN they can send fake errors and use up my quota, but not read anything.
 
-**Several requests failed for the same reason. Did Sentry show them as separate issues, or
-group them? Why is that useful?**
+**Why is it better to put settings in `sonar-project.properties` than in a long command?**
 
-Sentry grouped them into a single issue with an event count, because they share the same
-error type and stack trace. This is useful because one real bug that is hit many times shows
-up as one issue that says "seen X times", instead of flooding the dashboard with hundreds of
-identical reports.
+Everyone in the project gets the same settings, they are saved in git, and I don't have to remember a long command.
 
 ## Exercise 5
 
-**Explain the difference between a breadcrumb and a tag in your own words. Give one example
-of when each one would help your team.**
+**What changed in the numbers, and why? Why is it a problem when a tool reports issues in code you didn't write?**
 
-A breadcrumb is a small timestamped note about something that happened on the way to the
-error; together the breadcrumbs tell the story of what led up to the crash. A tag is a
-searchable label attached to the event, like `feature:books`, that you can filter and group
-on. Example: the breadcrumb "Fetch book 999" tells us which request led to the crash, while
-the tag `feature:books` lets us quickly find every error coming from the books part of the
-app.
+The exclusions did not change the numbers for me. `node_modules` is in `.gitignore`, and the scanner skips ignored files, so it was never counted. If it had been, I would get lots of issues I can't fix, and my own would be hard to find.
 
 ## Exercise 6
 
-**You now send each error to Sentry. What does each tool give you that the other doesn't?**
+| Rule | File | What I changed | Tests still green? |
+| --- | --- | --- | --- |
+| Promises should not be left unhandled | index.js | Added `await` | I had no tests in this branch yet |
+| Value assigned but never read | utils/lateFee.js | Removed `maxFee` | Yes |
+| Unused variables should be removed | utils/lateFee.js | Same line as above | Yes |
+| Ternary operators should not be nested | utils/lateFee.js | Used `if` instead | Yes |
 
-Tests and Zod catch problems early: before the code runs, or at the door when input arrives,
-on your own machine, for bugs you already thought of. Sentry catches problems later, from
-real usage after deploy, and gives you runtime context you cannot get from a test (the stack
-trace, the environment, the breadcrumbs, how often it happened). Tests prevent known bugs;
-Sentry reveals the unknown ones that only show up in production.
+**Why run your tests after every fix, even when the change looks small?**
+
+A small change can still break something. If I test after every fix I know which change did it.
+
+**Choose one of your fixes. Is the code easier to read now?**
+
+Yes, the nested ternary. Now there is one rule per line, so you can see directly that the fee is 0, 300 or 10 per day.
 
 ## Exercise 7
 
-**Why is it a problem if Sentry fills up with errors that aren't bugs?**
+**Is the coverage percentage in SonarQube the same as in Vitest? If not, why?**
 
-If Sentry fills up with non-bugs like bad user input, the real bugs drown in the noise. If
-you get 200 alert emails a day you stop reading them, and then you miss the one alert that is
-an actual serious bug. Keeping expected errors out keeps the signal high.
+No. SonarQube shows 39.0% and Vitest shows 41.7% for lines. SonarQube counts lines and conditions together, Vitest shows them separately. SonarQube also counts `instrument.js`, which is not in my Vitest report.
 
-**Name one other kind of error that shouldn't go to Sentry, and one that always should.**
+The file with low coverage was `reportError.js`. It had 0%, and I wrote a test for it. Total coverage went from 34.5% to 36.2%.
 
-Shouldn't: a 404 for a resource that simply doesn't exist, or any validation error from bad
-user input, those are expected. Should: an unexpected database failure, or a TypeError from
-the code crashing (a 500), those are real bugs that need fixing.
+**Why does the script use `&&`? What happens if a test fails?**
+
+With `&&` the second command only runs if the first one worked. If a test fails there is no scan.
 
 ## Exercise 8
 
-**Why would a team want to see development and production errors separately?**
+The gate failed on one condition: 3 new issues when 0 are allowed. Coverage on new code was 11.1% and should be 80%, but SonarQube ignored it because there were so few new lines.
 
-So that errors from developers testing on their own machines don't mix with errors from real
-users. Separating them lets the team tell whether something is a real production problem
-affecting users, which is urgent, or just someone experimenting locally, and prioritise
-accordingly.
+SonarQube did not report the hard-coded password. I removed it anyway.
 
-**What could go wrong if `/debug-sentry` were left open in production?**
+At first the gate passed even with the bad code. My SonarQube used the profile "Sonar way core", which has fewer rules. I changed it to "Sonar way comprehensive" and then the issues showed up.
 
-It is a route that deliberately throws an error, so anyone could call it over and over to
-spam errors and alert emails, waste the team's Sentry quota, and it exposes an error stack
-trace to the public. That is both noise and a small security risk, so it should only exist
-outside production.
+**Why does the quality gate focus on new code?**
 
-## Exercise 9 – Incident report
+In an old project with thousands of issues nobody has time to fix everything, so the gate would always be red. If only new code counts, the project gets better over time.
 
-This report is about the `GET /books/:id` route.
+**In a team, what could you use a failing quality gate for?**
 
-**What happened:** A user requested a book by id that did not exist (for example
-`/books/999999`). Instead of a clean "not found" message they got a `500` response with
-"Something went wrong". Calling the route with a non-numeric id like `/books/abc` also failed.
+To stop a pull request from being merged until the problems are fixed.
 
-**How Sentry helped:** The Sentry issue showed the error message and the stack trace pointed
-at the `/books/:id` route, and the breadcrumb "Fetch book 999999" showed exactly which id was
-requested just before the crash. That told me the route assumed the book always existed and
-broke when it didn't, and it told me which input triggered it.
+## Exercise 9
 
-**The fix:** I made the route return `404` with a clear "Book not found" message when the book
-isn't there, and since a missing book is not a bug, I do not send that case to Sentry. I also
-validate the id with `z.number().int().positive().parse(Number(req.params.id))`, so a
-non-numeric id like `abc` now returns `400` instead of crashing. Only unexpected errors (like
-a database failure) are reported to Sentry. Now an existing id returns `200`, a missing id
-returns `404`, and `abc` returns `400`.
+There were no security hotspots to review.
 
-**Prevention:** This bug could have been caught earlier the same way we worked the last few
-weeks: with a Zod check on the id at the start of the route (validating input at the door),
-and with a small integration test for the "book does not exist" case that asserts a `404`.
-TypeScript also warned that the value could be missing; paying attention to that warning while
-writing the code would have caught it before it ever reached production.
+I marked the TODO comment in `utils/lateFee.js` as Accept. It is only a reminder and the code works without it.
+
+### Quality report
+
+| | First scan | Final scan |
+| --- | --- | --- |
+| Quality gate | Passed | Passed |
+| Lines of code | 345 | 361 |
+| Issues | 1 | 0 open, 1 accepted |
+| Security hotspots to review | 0 | 0 |
+| Coverage | 0.0% | 39.0% |
+
+**What changed the most, and what caused it?**
+
+Coverage, from 0% to 39%, because this branch had no tests before. The scans are not completely the same, since I changed to a profile with more rules.
+
+**Which fix are you proudest of, and why?**
+
+The nested ternary, because the code got a lot easier to read.
+
+**What's left, and would you fix it next, or leave it?**
+
+Most of `index.js` has no tests. I would do that next and start with the loans routes.
+
+**What could go wrong if a team marks issues as Accept or False positive too often?**
+
+The gate is green but the problems are still there. After a while nobody trusts it, and a real bug can be hidden.
+
+**If you could only keep two of tests, Zod, Sentry and SonarQube, which would you choose, and why?**
+
+Tests and Sentry. Tests show me that the code works before I release it, and Sentry tells me what breaks after that.
