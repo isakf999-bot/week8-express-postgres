@@ -1,7 +1,8 @@
 const dbPassword = "secret123";
 
 export const lateFee = (days) => {
-  const maxFee = 500;
   // const oldFee = days * 5;
-  return days <= 0 ? 0 : days > 30 ? 300 : days * 10;
+  if (days <= 0) return 0;
+  if (days > 30) return 300;
+  return days * 10;
 };
