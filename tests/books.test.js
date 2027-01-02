@@ -72,3 +72,31 @@ describe("POST /books", () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("PUT /books/:id", () => {
+  const body = { title: "Emma", genre: "romance", published_year: 1815, author_id: 1 };
+
+  it("updates the book", async () => {
+    const update = vi.fn();
+    vi.spyOn(Book, "findByPk").mockResolvedValue({ id: 1, update });
+
+    const res = await request(app).put("/books/1").send(body);
+
+    expect(res.status).toBe(200);
+    expect(update).toHaveBeenCalledWith(body);
+  });
+
+  it("returns 400 when genre is missing", async () => {
+    const res = await request(app).put("/books/1").send({ ...body, genre: undefined });
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 404 when the book does not exist", async () => {
+    vi.spyOn(Book, "findByPk").mockResolvedValue(null);
+
+    const res = await request(app).put("/books/999").send(body);
+
+    expect(res.status).toBe(404);
+  });
+});

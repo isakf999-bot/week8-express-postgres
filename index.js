@@ -29,6 +29,8 @@ const bookSchema = z.object({
   author_id: z.number().int().positive("Choose an author"),
 });
 
+const idSchema = z.number().int().positive();
+
 const app = express();
 app.use(express.json());
 app.use(cors({ origin: "http://localhost:5173" }));
@@ -72,7 +74,7 @@ app.get("/books", async (req, res) => {
 app.get("/books/:id", async (req, res) => {
   Sentry.addBreadcrumb({ message: `Fetch book ${req.params.id}`, level: "info" });
   try {
-    const id = z.number().int().positive().parse(Number(req.params.id));
+    const id = idSchema.parse(Number(req.params.id));
     const book = await Book.findByPk(id);
     if (!book) {
       return res.status(404).json({ message: "Book not found" });
@@ -104,23 +106,24 @@ app.post("/books", async (req, res) => {
 
 app.put("/books/:id", async (req, res) => {
   Sentry.addBreadcrumb({ message: `Update book ${req.params.id}`, level: "info" });
-  const { title, genre, published_year, author_id } = req.body;
-  if (!title) {
-    return res.status(400).json({ message: "Title is required" });
+
+  const id = idSchema.safeParse(Number(req.params.id));
+  if (!id.success) {
+    return res.status(400).json({ message: "Invalid book id" });
+  }
+
+  const body = bookSchema.safeParse(req.body);
+  if (!body.success) {
+    return res.status(400).json({ message: "Invalid book data", details: body.error.issues });
   }
 
   try {
-    const book = await Book.findByPk(req.params.id);
+    const book = await Book.findByPk(id.data);
     if (!book) {
       return res.status(404).json({ message: "Book not found" });
     }
 
-    book.title = title;
-    book.genre = genre;
-    book.published_year = published_year;
-    book.author_id = author_id;
-    await book.save();
-
+    await book.update(body.data);
     res.json(book);
   } catch (error) {
     reportError(error, "books");
