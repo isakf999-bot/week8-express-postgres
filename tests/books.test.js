@@ -55,7 +55,12 @@ describe("POST /books", () => {
   it("creates a book", async () => {
     vi.spyOn(Book, "create").mockResolvedValue({ id: 2, title: "Emma" });
 
-    const res = await request(app).post("/books").send({ title: "Emma" });
+    const res = await request(app).post("/books").send({
+      title: "Emma",
+      genre: "romance",
+      published_year: 1815,
+      author_id: 1,
+    });
 
     expect(res.status).toBe(201);
     expect(res.body.title).toBe("Emma");

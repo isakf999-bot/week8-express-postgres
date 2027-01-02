@@ -19,10 +19,14 @@ Member.belongsToMany(Book, { through: Loan, foreignKey: "member_id", otherKey: "
 Book.belongsToMany(Member, { through: Loan, foreignKey: "book_id", otherKey: "member_id" });
 
 const bookSchema = z.object({
-  title: z.string().min(1),
-  genre: z.string().optional(),
-  published_year: z.number().int().optional(),
-  author_id: z.number().int().positive().optional(),
+  title: z.string().trim().min(1, "Title is required"),
+  genre: z.string().trim().min(1, "Genre is required"),
+  published_year: z
+    .number()
+    .int()
+    .min(1, "Year is required")
+    .max(new Date().getFullYear(), "Year can't be in the future"),
+  author_id: z.number().int().positive("Choose an author"),
 });
 
 const app = express();
