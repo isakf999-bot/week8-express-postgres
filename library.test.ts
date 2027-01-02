@@ -13,6 +13,10 @@ describe("findBook", () => {
     });
   });
 
+  test("dune has 3 copies", () => {
+    expect(findBook("dune").copiesAvailable).toBe(3);
+  });
+
   test("throws for a book that is not in the catalogue", () => {
     expect(() => findBook("harry potter")).toThrow();
   });
