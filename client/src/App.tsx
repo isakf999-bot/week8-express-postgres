@@ -26,6 +26,13 @@ type FieldErrors = {
 
 const API = "http://localhost:3000";
 
+const emptyForm = {
+  title: "",
+  genre: "",
+  published_year: "",
+  author_id: "",
+};
+
 function App() {
   const [books, setBooks] = useState<Book[]>([]);
   const [total, setTotal] = useState(0);
@@ -37,6 +44,9 @@ function App() {
   const [authorId, setAuthorId] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState("");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editForm, setEditForm] = useState(emptyForm);
+  const [editErrors, setEditErrors] = useState<FieldErrors>({});
 
   const fetchBooks = async () => {
     const response = await axios.get(`${API}/books`);
@@ -92,6 +102,31 @@ function App() {
     }
   };
 
+  const startEdit = (book: Book) => {
+    setEditingId(book.id);
+    setEditErrors({});
+    setEditForm({
+      title: book.title,
+      genre: book.genre ?? "",
+      published_year: String(book.published_year ?? ""),
+      author_id: String(book.author_id ?? ""),
+    });
+  };
+
+  const handleSave = async (event: React.FormEvent) => {
+    event.preventDefault();
+
+    const result = bookFormSchema.safeParse(editForm);
+    if (!result.success) {
+      setEditErrors(z.flattenError(result.error).fieldErrors);
+      return;
+    }
+
+    await axios.put(`${API}/books/${editingId}`, result.data);
+    await fetchBooks();
+    setEditingId(null);
+  };
+
   return (
     <main>
       <h1>Library</h1>
@@ -144,10 +179,73 @@ function App() {
       <ul>
         {books.map((book) => (
           <li key={book.id}>
-            <span>
-              {book.title} by {book.Author?.name} ({book.published_year})
-            </span>
-            <button onClick={() => handleDelete(book.id)}>Delete</button>
+            {editingId === book.id ? (
+              <form onSubmit={handleSave}>
+                <input
+                  value={editForm.title}
+                  onChange={(event) =>
+                    setEditForm({ ...editForm, title: event.target.value })
+                  }
+                />
+                {editErrors.title && (
+                  <p className="error">{editErrors.title[0]}</p>
+                )}
+
+                <input
+                  value={editForm.genre}
+                  onChange={(event) =>
+                    setEditForm({ ...editForm, genre: event.target.value })
+                  }
+                />
+                {editErrors.genre && (
+                  <p className="error">{editErrors.genre[0]}</p>
+                )}
+
+                <input
+                  type="number"
+                  value={editForm.published_year}
+                  onChange={(event) =>
+                    setEditForm({
+                      ...editForm,
+                      published_year: event.target.value,
+                    })
+                  }
+                />
+                {editErrors.published_year && (
+                  <p className="error">{editErrors.published_year[0]}</p>
+                )}
+
+                <select
+                  value={editForm.author_id}
+                  onChange={(event) =>
+                    setEditForm({ ...editForm, author_id: event.target.value })
+                  }
+                >
+                  <option value="">Choose an author</option>
+                  {authors.map((author) => (
+                    <option key={author.id} value={author.id}>
+                      {author.name}
+                    </option>
+                  ))}
+                </select>
+                {editErrors.author_id && (
+                  <p className="error">{editErrors.author_id[0]}</p>
+                )}
+
+                <button type="submit">Save</button>
+                <button type="button" onClick={() => setEditingId(null)}>
+                  Cancel
+                </button>
+              </form>
+            ) : (
+              <>
+                <span>
+                  {book.title} by {book.Author?.name} ({book.published_year})
+                </span>
+                <button onClick={() => startEdit(book)}>Edit</button>
+                <button onClick={() => handleDelete(book.id)}>Delete</button>
+              </>
+            )}
           </li>
         ))}
       </ul>
