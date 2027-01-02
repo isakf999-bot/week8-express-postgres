@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch index.js",
-    "sonar": "dotenv -- sonar-scanner-npm"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "sonar": "npm run test:coverage && dotenv -- sonar-scanner-npm"
   },
   "dependencies": {
     "@sentry/node": "^8.47.0",
@@ -16,6 +18,9 @@
   },
   "devDependencies": {
     "@sonar/scan": "^5.1.0",
-    "dotenv-cli": "^11.1.0"
+    "@vitest/coverage-v8": "^5.1.2",
+    "dotenv-cli": "^11.1.0",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
   }
 }

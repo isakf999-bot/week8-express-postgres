@@ -1,0 +1,69 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import request from "supertest";
+
+vi.mock("../instrument.js", () => ({}));
+vi.mock("../utils/reportError.js", () => ({ reportError: vi.fn() }));
+
+process.env.PORT = "0";
+
+const { default: sequelize } = await import("../sequelize.js");
+vi.spyOn(sequelize, "authenticate").mockResolvedValue();
+
+const { default: Book } = await import("../models/Book.js");
+const { default: app } = await import("../index.js");
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("GET /books", () => {
+  it("returns all books", async () => {
+    vi.spyOn(Book, "findAll").mockResolvedValue([{ id: 1, title: "Dune" }]);
+
+    const res = await request(app).get("/books");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([{ id: 1, title: "Dune" }]);
+  });
+
+  it("returns 500 when the database fails", async () => {
+    vi.spyOn(Book, "findAll").mockRejectedValue(new Error("db down"));
+
+    const res = await request(app).get("/books");
+
+    expect(res.status).toBe(500);
+  });
+});
+
+describe("GET /books/:id", () => {
+  it("returns 400 for an invalid id", async () => {
+    const res = await request(app).get("/books/abc");
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 404 when the book does not exist", async () => {
+    vi.spyOn(Book, "findByPk").mockResolvedValue(null);
+
+    const res = await request(app).get("/books/999");
+
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("POST /books", () => {
+  it("creates a book", async () => {
+    vi.spyOn(Book, "create").mockResolvedValue({ id: 2, title: "Emma" });
+
+    const res = await request(app).post("/books").send({ title: "Emma" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.title).toBe("Emma");
+  });
+
+  it("returns 400 without a title", async () => {
+    const res = await request(app).post("/books").send({});
+
+    expect(res.status).toBe(400);
+  });
+});
