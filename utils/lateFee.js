@@ -1,4 +1,3 @@
-const dbPassword = "secret123";
 
 export const lateFee = (days) => {
   // const oldFee = days * 5;
