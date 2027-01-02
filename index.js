@@ -1,5 +1,6 @@
 import "./instrument.js";
 import express from "express";
+import cors from "cors";
 import * as Sentry from "@sentry/node";
 import { z, ZodError } from "zod";
 import sequelize from "./sequelize.js";
@@ -26,6 +27,7 @@ const bookSchema = z.object({
 
 const app = express();
 app.use(express.json());
+app.use(cors({ origin: "http://localhost:5173" }));
 
 async function testDatabaseConnection() {
   try {
@@ -54,8 +56,9 @@ app.get("/books", async (req, res) => {
   try {
     const books = await Book.findAll({
       include: { model: Author, attributes: ["name"] },
+      order: [["id", "ASC"]],
     });
-    res.json(books);
+    res.json({ total: books.length, data: books });
   } catch (error) {
     reportError(error, "books");
     res.status(500).json({ message: "Something went wrong" });

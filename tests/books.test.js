@@ -23,7 +23,7 @@ describe("GET /books", () => {
     const res = await request(app).get("/books");
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual([{ id: 1, title: "Dune" }]);
+    expect(res.body).toEqual({ total: 1, data: [{ id: 1, title: "Dune" }] });
   });
 
   it("returns 500 when the database fails", async () => {
